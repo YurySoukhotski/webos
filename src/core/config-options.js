@@ -194,10 +194,20 @@ export const configOptions = new Map([
   ['enablePlaybackSpeed', { default: false, desc: 'Playback Speed (experimental)' }],
   ['upgradeThumbnails', { default: false, desc: 'Max Thumbnail Quality' }],
   ['thumbnailQualityMode', { default: 'safe', desc: 'Thumbnail Strategy' }],
-  ['removeGlobalShorts', { default: false, desc: 'Remove Shorts (Global)' }],
+  ['removeGlobalShorts', { default: true, desc: 'Remove Shorts (Global)' }],
   ['removeLiveVideos', { default: false, desc: 'Remove Live Videos (Global)' }],
   ['removeTopLiveGames', { default: false, desc: 'Remove Top Live Games' }],
   ['removeMostRelevant', { default: false, desc: 'Remove "Most Relevant" Shelf' }],
+  // The video title filter (features/adblock/title-filter.js): hide recommended
+  // videos whose title contains a forbidden word, and promote the good
+  // (whitelist) ones to the front. Words are set at runtime
+  // (window.__ytafVideoFilter.setWords / setWhitelist) or in config; the panel
+  // only toggles them.
+  ['enableVideoTitleFilter', { default: true, desc: 'Video Title Filter (hide by word)' }],
+  // Enabled by default with the built-in lists, so the filter works out of the
+  // box; the built-in DEFAULT_*_WORDS (title-filter.js) are always layered on top.
+  ['videoTitleWords', { default: 'спрунки, sprunki, sprunked, спрун', desc: 'Title Filter words (comma separated)' }],
+  ['videoWhitelistWords', { default: 'бодо бородо, кот кубокот, развлечёба, том и джери, ну погоди, дятел вуди', desc: 'Whitelist words (promoted to front, comma separated)' }],
   ['enableRowsAhead', { default: true, desc: 'Load Rows Ahead' }],
   ['enableSponsorBlock', { default: true, desc: 'SponsorBlock' }],
   ['enableMutedSegments', { default: false, desc: 'Allow segments that mute audio' }],

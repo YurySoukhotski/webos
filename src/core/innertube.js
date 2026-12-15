@@ -138,6 +138,18 @@ export function forEachItemList(section, fn, arg) {
     }
     return found;
   }
+  // An itemSectionRenderer (web search results, and the "related" rows) holds its
+  // items in a bare `contents` array, not a grid or horizontal list; without this
+  // its videos are never reached by the per-item filters.
+  const itemSection = section.itemSectionRenderer;
+  if (itemSection) {
+    const items = itemSection.contents;
+    if (Array.isArray(items)) {
+      fn(items, arg);
+      return 1;
+    }
+    return 0;
+  }
   const list = section.gridRenderer?.items || section.horizontalListRenderer?.items;
   if (!list) return 0;
   fn(list, arg);

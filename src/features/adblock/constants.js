@@ -46,7 +46,10 @@ export const CONFIG_KEYS = {
   ENDCARDS: 'hideEndcards',
   THUMBNAILS: 'upgradeThumbnails',
   ROWS_AHEAD: 'enableRowsAhead',
-  DEARROW: 'enableDeArrow'
+  DEARROW: 'enableDeArrow',
+  VIDEO_TITLE_FILTER: 'enableVideoTitleFilter',
+  VIDEO_TITLE_WORDS: 'videoTitleWords',
+  VIDEO_WHITELIST_WORDS: 'videoWhitelistWords'
 };
 
 // Response types left untouched (no filtering, text fixes, thumbnails or nav

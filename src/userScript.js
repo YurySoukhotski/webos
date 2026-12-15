@@ -18,6 +18,11 @@ import {
   installStringifyHook,
   startTrackingBlock
 } from './features/adblock/index.js';
+// Traps the page's initial ytInitialData / ytInitialPlayerResponse (a full
+// page load sets them as literals the parse hook never sees). Install first, so
+// the trap is in place before the page assigns its initial data.
+import { installInitialDataHooks } from './features/adblock/initial-data.js';
+import { loadWhitelistVideos } from './features/adblock/whitelist-load.js';
 import { installCodecHooks } from './features/force-codec/index.js';
 import { installBufferLimit } from './hooks/buffer-limit.js';
 
@@ -47,6 +52,7 @@ const log = createLogger('Main');
 // The global hooks, installed once every module has loaded (the codec filter
 // runs inside the parse hook). The buffer limit is for webOS 3 and 4 only;
 // the webOS 22+ build aliases it away, so the import is undefined there.
+installInitialDataHooks();
 installParseHook();
 installStringifyHook();
 installCodecHooks();
@@ -60,6 +66,9 @@ if (typeof installBufferLimit === 'function' && getWebOSVersion() <= 4) {
 // (it rides on Ad Blocking, as the panel shows).
 initLogoStyle();
 startTrackingBlock();
+// Fetch the whitelist-channel videos (InnerTube search) so a removed slot can
+// be filled with the user's own content by default. Runs once, async.
+loadWhitelistVideos();
 
 (function oneTimeParamsCheck() {
   const params = extractLaunchParams();

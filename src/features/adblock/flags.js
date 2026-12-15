@@ -2,6 +2,7 @@
 // rather than re-read on every JSON.parse.
 import { configGetAll, configAddChangeListener } from '../../core/config.js';
 import { getWebOSVersion } from '../../core/webos.js';
+import { effectiveBlockedWords, effectiveWhitelistWords } from './title-filter.js';
 import { CONFIG_KEYS } from './constants.js';
 
 // configGetAll() returns the live reference, so this binds once at load.
@@ -32,7 +33,12 @@ export const cfgFlags = {
   hideEndcards: false,
   upgradeThumbnails: false,
   enableRowsAhead: false,
-  enableDeArrow: false
+  enableDeArrow: false,
+  // The video title filter: on, and the forbidden words it parses from the setting.
+  videoTitleFilter: false,
+  videoTitleWords: [],
+  // The whitelist: good videos promoted to the front when the filter cuts bad ones.
+  videoWhitelistWords: []
 };
 
 // cfgFlags with the legacy emoji fix off: what the filters get for a response
@@ -55,11 +61,13 @@ function recomputeFilterFlags() {
   const adBlock = !!cfgSnapshot[CONFIG_KEYS.ADBLOCK];
 
   cfgFlags.enableAdBlock = adBlock;
-  // Tracking Block, the Shorts, Live, Top live games and Most relevant filters
-  // and the guest-prompt filter are Ad Blocking's own: the panel greys them out
-  // while Ad Blocking is off, so they genuinely do nothing then.
+  // Tracking Block, Live, Top live games and Most relevant filters and the
+  // guest-prompt filter are Ad Blocking's own: the panel greys them out while
+  // Ad Blocking is off, so they genuinely do nothing then.
   cfgFlags.enableTrackingBlock = adBlock && !!cfgSnapshot[CONFIG_KEYS.TRACKING];
-  cfgFlags.removeGlobalShorts = adBlock && !!cfgSnapshot[CONFIG_KEYS.SHORTS];
+  // The Shorts filter has its own switch (independent of Ad Blocking): the user
+  // wants a screen of Shorts gone even when Ad Blocking is off.
+  cfgFlags.removeGlobalShorts = !!cfgSnapshot[CONFIG_KEYS.SHORTS];
   cfgFlags.removeLiveVideos = adBlock && !!cfgSnapshot[CONFIG_KEYS.LIVE];
   cfgFlags.removeTopLiveGames = adBlock && !!cfgSnapshot[CONFIG_KEYS.LIVE_GAMES];
   cfgFlags.removeMostRelevant = adBlock && !!cfgSnapshot[CONFIG_KEYS.MOST_RELEVANT];
@@ -73,10 +81,25 @@ function recomputeFilterFlags() {
   cfgFlags.enableDeArrow = !!cfgSnapshot[CONFIG_KEYS.DEARROW];
   // Rows ahead is not a filter: it runs before the filter gate in parse-hook.js.
   cfgFlags.enableRowsAhead = !!cfgSnapshot[CONFIG_KEYS.ROWS_AHEAD];
+  // The title filter is independent of Ad Blocking: it has its own switch and
+  // its own words, recomputed from the setting (title-filter.js).
+  cfgFlags.videoTitleFilter = !!cfgSnapshot[CONFIG_KEYS.VIDEO_TITLE_FILTER];
+  // The built-in word list (title-filter.js) is always in effect; runtime words
+  // set via __ytafVideoFilter.setWords layer on top of it.
+  cfgFlags.videoTitleWords = effectiveBlockedWords(cfgSnapshot[CONFIG_KEYS.VIDEO_TITLE_WORDS]);
+  // The whitelist: good videos promoted to the front when the filter cuts bad
+  // ones. Built-in list (title-filter.js) always in effect; runtime words layer on.
+  cfgFlags.videoWhitelistWords = effectiveWhitelistWords(cfgSnapshot[CONFIG_KEYS.VIDEO_WHITELIST_WORDS]);
 
-  // The other content filters count only with Ad Blocking on (above), so it
-  // and the endcards stand for all of them.
-  filterState.anyContentFilterButEmoji = cfgFlags.enableAdBlock || cfgFlags.hideEndcards;
+  // The other content filters count only with Ad Blocking on (above), so it and
+  // the endcards stand for all of them; the title filter, the Shorts filter and
+  // the whitelist count on their own.
+  filterState.anyContentFilterButEmoji =
+    cfgFlags.enableAdBlock ||
+    cfgFlags.hideEndcards ||
+    cfgFlags.videoTitleFilter ||
+    cfgFlags.removeGlobalShorts ||
+    (cfgFlags.videoWhitelistWords && cfgFlags.videoWhitelistWords.length > 0);
   filterState.anyContentFilter =
     filterState.anyContentFilterButEmoji || cfgFlags.enableLegacyEmojiFix;
   Object.assign(cfgFlagsNoEmoji, cfgFlags);

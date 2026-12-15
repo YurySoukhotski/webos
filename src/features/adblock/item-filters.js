@@ -3,6 +3,7 @@
 import { UI_STRINGS, YT_CONSTANTS } from './constants.js';
 import { wrapEmojiInTree } from './emoji-wrap.js';
 import { forEachItemList } from '../../core/innertube.js';
+import { getItemTitle, titleMatchesFilter } from './title-filter.js';
 import { log } from './log.js';
 
 /** A shelf's title text, from its own title or its header's avatar lockup; '' when it has none. */
@@ -12,6 +13,10 @@ function getShelfTitle(shelf) {
     shelf.title?.runs?.[0]?.text ||
     shelf.headerRenderer?.shelfHeaderRenderer?.avatarLockup?.avatarLockupRenderer?.title?.runs?.[0]
       ?.text ||
+    // The web shelf header (unifiedShelfHeaderRenderer): a plain `content` string,
+    // or a runs array.
+    shelf.header?.unifiedShelfHeaderRenderer?.title?.content ||
+    shelf.header?.unifiedShelfHeaderRenderer?.title?.runs?.[0]?.text ||
     ''
   );
 }
@@ -107,11 +112,39 @@ function isShortsItem(item) {
   ) {
     return true;
   }
+  // The web Shorts item: a shortsLockupViewModel tile (its title is read by
+  // getItemTitle in title-filter.js).
+  if (item.shortsLockupViewModel) return true;
+  // The web Shorts shelf (gridShelfViewModel): a whole block whose header says
+  // "Shorts" (or carries the Shorts brand mark). Matching it here drops the
+  // entire block, since it reaches filterItems as a single item.
+  const gridShelf = item.gridShelfViewModel;
+  if (gridShelf) {
+    if (gridShelf.header?.sectionHeaderViewModel?.headline?.content === 'Shorts') return true;
+    const sources = gridShelf.header?.sectionHeaderViewModel?.leadingAccessory?.image?.sources;
+    if (Array.isArray(sources)) {
+      for (let i = 0; i < sources.length; i++) {
+        if (sources[i]?.clientResource?.imageName === 'YOUTUBE_SHORTS_BRAND_24') return true;
+      }
+    }
+  }
   return !!(
     item.reelItemRenderer ||
     item.contentType === YT_CONSTANTS.CONTENT_TYPE_SHORTS ||
     item.onSelectCommand?.reelWatchEndpoint
   );
+}
+
+/**
+ * The video title filter: cut the item when its title holds a forbidden word,
+ * logging what the filter saw (debug level) so the received list can be tracked.
+ * `word` is the matching word, so the log names the word that cut it.
+ */
+function dropByTitle(item, flags) {
+  const title = getItemTitle(item);
+  if (!title) return false;
+  const word = titleMatchesFilter(title, flags.videoTitleWords);
+  return word !== null;
 }
 
 /**
@@ -123,7 +156,10 @@ function shouldDropItem(item, flags) {
   if (flags.enableAdBlock && (hasAdRenderer(item) || isReelAd(item))) return true;
   if (flags.hideGuestSignInPrompts && isGuestPrompt(item)) return true;
   if (flags.removeGlobalShorts && isShortsItem(item)) return true;
-  return !!flags.removeLiveVideos && isLiveItem(item);
+  if (flags.removeLiveVideos && isLiveItem(item)) return true;
+  // The title filter rides its own switch (not Ad Blocking's): a tile whose
+  // title holds a forbidden word goes, logged as it is cut.
+  return !!flags.videoTitleFilter && dropByTitle(item, flags);
 }
 
 /**
@@ -131,7 +167,12 @@ function shouldDropItem(item, flags) {
  * one of them counts only with Ad Blocking on (flags.js).
  */
 function anyContentCheck(flags) {
-  return !!flags.enableAdBlock;
+  return (
+    !!flags.enableAdBlock ||
+    !!flags.videoTitleFilter ||
+    !!flags.removeGlobalShorts ||
+    !!(flags.videoWhitelistWords && flags.videoWhitelistWords.length)
+  );
 }
 
 /** Whether a whole shelf goes under the flags: the Shorts shelf by type or title, the titled shelves. */
@@ -234,15 +275,42 @@ export function filterItems(items, config, skipEmoji) {
   const anyCheck = anyContentCheck(config);
   if (!anyCheck && !enableLegacyEmojiFix) return;
 
-  // Compacted in place, inline rather than through a helper: this is the loop
-  // every tile of every response goes through.
-  let writeIdx = 0;
+  // The whitelist (title-filter.js): good videos promoted to the front of the
+  // list, so a slot emptied by the forbidden-word filter is filled with a good
+  // one rather than left as a hole.
+  const whitelistWords = config.videoWhitelistWords;
+  const fill = anyCheck && whitelistWords && whitelistWords.length > 0;
+
+  if (!fill) {
+    // No whitelist: the plain in-place compaction (the hot path, unchanged).
+    let writeIdx = 0;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (anyCheck && shouldDropItem(item, config)) continue;
+      if (enableLegacyEmojiFix) wrapEmojiInTree(item);
+      if (writeIdx !== i) items[writeIdx] = item;
+      writeIdx++;
+    }
+    items.length = writeIdx;
+    return;
+  }
+
+  // Whitelist fill: keep the survivors in order, then pull the whitelist ones
+  // to the front. A cut item is dropped; a whitelist item goes to the front once.
+  const out = [];
+  const wl = [];
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    if (anyCheck && shouldDropItem(item, config)) continue;
+    if (anyCheck && shouldDropItem(item, config)) continue; // cut
     if (enableLegacyEmojiFix) wrapEmojiInTree(item);
-    if (writeIdx !== i) items[writeIdx] = item;
-    writeIdx++;
+    if (titleMatchesFilter(getItemTitle(item), whitelistWords) !== null) {
+      wl.push(item);
+    } else {
+      out.push(item);
+    }
   }
-  items.length = writeIdx;
+  const total = wl.length + out.length;
+  for (let i = 0; i < wl.length; i++) items[i] = wl[i];
+  for (let i = 0; i < out.length; i++) items[wl.length + i] = out[i];
+  items.length = total;
 }

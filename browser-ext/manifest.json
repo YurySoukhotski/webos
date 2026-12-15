@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "youtube-webos (local browser)",
+  "version": "0.8.5",
+  "description": "Runs the youtube-webos userScript inside youtube.com in a desktop browser (dev harness).",
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["stub.js", "userScript.js"],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "MAIN"
+    }
+  ]
+}

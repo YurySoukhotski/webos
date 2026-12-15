@@ -4,6 +4,7 @@ import './controls.css';
 
 export { createConfigCheckbox, setUnavailable } from './checkbox.js';
 export { createSection } from './section.js';
+export { createWordInput } from './text-input.js';
 export {
   createChoiceControl,
   createLogoControl,

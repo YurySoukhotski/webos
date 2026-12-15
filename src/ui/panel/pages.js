@@ -26,7 +26,8 @@ import {
   createShortcutControl,
   createPreviewControl,
   createOpacityControl,
-  createThemeControl
+  createThemeControl,
+  createWordInput
 } from './controls/index.js';
 import './pages.css';
 
@@ -97,6 +98,34 @@ export function buildMainPage() {
     ])
   );
   return pageMain;
+}
+
+// --- The video title filter + the black / white word lists, on their own tab:
+// the filter switch and the editable word lists (config videoTitleWords /
+// videoWhitelistWords); a cut slot is filled with the user's own good videos. ---
+export function buildFilterPage() {
+  const pageFilter = createElement('div', {
+    class: 'ytaf-settings-page',
+    id: 'ytaf-page-filter',
+    style: { display: 'none' }
+  });
+
+  pageFilter.appendChild(
+    createSection('Video Filter', [
+      createConfigCheckbox('enableVideoTitleFilter'),
+      helpLine('Hides recommended videos whose title contains a blocked word.')
+    ])
+  );
+
+  pageFilter.appendChild(
+    createSection('Black / White List', [
+      createWordInput('videoTitleWords'),
+      createWordInput('videoWhitelistWords'),
+      helpLine('Black: titles containing these are cut. White: good videos, promoted to the front. Comma separated.')
+    ])
+  );
+
+  return pageFilter;
 }
 
 // --- Page 2: SponsorBlock ---

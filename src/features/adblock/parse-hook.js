@@ -160,6 +160,27 @@ function filterResponse(data, textLength, flags) {
 }
 
 /**
+ * The filters for an InnerTube object that did not come through JSON.parse: the
+ * page's initial `ytInitialData` / `ytInitialPlayerResponse`, which a full page
+ * load sets as object literals (the parse hook never sees them). Same guards and
+ * passes as parseAndFilter, without the parse.
+ */
+export function filterInitialResponse(data) {
+  if (!data || typeof data !== 'object') return;
+  if (
+    data.responseContext === undefined &&
+    data.playerResponse === undefined &&
+    data.continuationContents === undefined
+  ) {
+    return;
+  }
+  if (data.botguardData) return;
+  // The initial data is always a full response, well past the small-blob gate: a
+  // large size lets the fallback path run when a shape is not schema-matched.
+  filterSafely(data, 100000, cfgFlags);
+}
+
+/**
  * Installs the hook, once, for the life of the page.
  *
  * Every switch that lives on it (ads, Shorts, guest prompts, endcards,

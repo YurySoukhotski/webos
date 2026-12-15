@@ -1,7 +1,7 @@
 {
   "name": "youtube-webos",
-  "version": "0.8.5",
-  "description": "Ad-free YouTube app for webOS",
+  "version": "0.8.6",
+  "description": "Ad-free YouTube app for webOS by Yury",
   "private": true,
   "type": "module",
   "scripts": {
